@@ -1,0 +1,34 @@
+Benchmark
+Taffy
+How long Taffy takes to lay out each change: solving it, with the views measuring their text, and then giving the views their frames. The median of 10 runs.
+Run
+Feed, 100 posts: first layout
+17.37 ms
+solving 14.42 · frames 2.96 · best 17.14 · 1 pass
+Feed: a post opens
+0.76 ms
+solving 0.68 · frames 0.09 · best 0.72 · 1 pass
+Chat, 80 messages: first layout
+7.02 ms
+solving 6.34 · frames 0.68 · best 6.96 · 1 pass
+Chat: a message is sent
+0.37 ms
+solving 0.34 · frames 0.03 · best 0.32 · 1 pass
+Shop, 120 products: first layout
+11.62 ms
+solving 9.90 · frames 1.71 · best 11.54 · 1 pass
+Shop: 2 columns to 3
+12.75 ms
+solving 11.23 · frames 1.51 · best 12.62 · 1 pass
+Photos, 1,000 tiles: first layout
+2.45 ms
+solving 0.35 · frames 2.10 · best 2.37 · 1 pass
+Photos: a new tile size
+2.64 ms
+solving 0.31 · frames 2.34 · best 2.50 · 1 pass
+Photos: the header collapses
+0.03 ms
+solving 0.01 · frames 0.02 · best 0.02 · 1 pass
+Chat: the keyboard comes up
+0.04 ms
+solving 0.01 · frames 0.03 · best 0.04 · 1 pass

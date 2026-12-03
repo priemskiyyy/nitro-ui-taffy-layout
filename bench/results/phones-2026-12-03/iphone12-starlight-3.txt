@@ -1,0 +1,34 @@
+Benchmark
+Starlight
+How long Starlight takes to lay out each change: solving it, with the views measuring their text, and then giving the views their frames. The median of 10 runs.
+Run
+Feed, 100 posts: first layout
+20.67 ms
+solving 14.73 · frames 5.95 · best 20.59 · 1 pass
+Feed: a post opens
+1.32 ms
+solving 1.13 · frames 0.19 · best 1.29 · 1 pass
+Chat, 80 messages: first layout
+8.03 ms
+solving 6.41 · frames 1.63 · best 7.87 · 1 pass
+Chat: a message is sent
+0.82 ms
+solving 0.78 · frames 0.04 · best 0.79 · 1 pass
+Shop, 120 products: first layout
+14.28 ms
+solving 10.77 · frames 3.49 · best 14.11 · 1 pass
+Shop: 2 columns to 3
+13.15 ms
+solving 10.46 · frames 2.70 · best 12.99 · 1 pass
+Photos, 1,000 tiles: first layout
+5.84 ms
+solving 1.18 · frames 4.64 · best 5.81 · 1 pass
+Photos: a new tile size
+6.15 ms
+solving 1.26 · frames 4.87 · best 5.79 · 1 pass
+Photos: the header collapses
+0.48 ms
+solving 0.45 · frames 0.04 · best 0.47 · 1 pass
+Chat: the keyboard comes up
+0.62 ms
+solving 0.56 · frames 0.06 · best 0.61 · 1 pass
