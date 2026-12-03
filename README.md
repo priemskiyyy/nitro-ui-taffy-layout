@@ -1,5 +1,7 @@
 # nitro-ui-taffy-layout
 
+[![CI](https://github.com/priemskiyyy/nitro-ui-taffy-layout/actions/workflows/ci.yml/badge.svg)](https://github.com/priemskiyyy/nitro-ui-taffy-layout/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/nitro-ui-taffy-layout)](https://www.npmjs.com/package/nitro-ui-taffy-layout)
+
 A [NitroUI](https://nitro-ui.com) layout provider built on [Taffy](https://github.com/DioxusLabs/taffy), the Rust layout engine, with a benchmark that runs it against NitroUI's own Yoga and Lynx Starlight providers.
 
 > [!NOTE]
