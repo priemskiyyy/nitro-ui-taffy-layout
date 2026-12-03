@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
   <application android:label="@string/app_name" android:theme="@style/NitroUITheme">
+    <!-- Lets simpleperf profile a Release build, to see where a benchmark step's time goes. -->
+    <profileable android:shell="true" />
     <activity android:name=".MainActivity" android:enableOnBackInvokedCallback="true" android:exported="true" android:launchMode="singleTask">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
