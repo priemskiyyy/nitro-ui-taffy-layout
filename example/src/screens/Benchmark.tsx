@@ -53,7 +53,8 @@ interface Result {
   readonly solving: number
   readonly applying: number
   readonly fastest: number
-  readonly passes: number
+  /** The fewest and the most layout passes a timed change took: one each, when the timing is right. */
+  readonly passes: readonly [number, number]
 }
 
 function turn(): Promise<void> {
@@ -66,6 +67,13 @@ function turn(): Promise<void> {
 async function settled(): Promise<void> {
   await turn()
   await turn()
+}
+
+function passes([fewest, most]: readonly [number, number]): string {
+  if (fewest === most) {
+    return `${fewest} ${fewest === 1 ? "pass" : "passes"}`
+  }
+  return `${fewest}–${most} passes`
 }
 
 function median(values: readonly number[]): number {
@@ -114,7 +122,7 @@ export function Benchmark() {
         solving: median(taken.map(({ solving }) => solving)),
         applying: median(taken.map(({ applying }) => applying)),
         fastest: Math.min(...totals),
-        passes: Math.max(...taken.map(({ passes }) => passes)),
+        passes: [Math.min(...taken.map(({ passes }) => passes)), Math.max(...taken.map(({ passes }) => passes))],
       })
       setResults([...done])
     }
@@ -157,7 +165,7 @@ export function Benchmark() {
               </Text>
             </View>
             <Text fontSize={12} color={palette.secondary}>
-              {`solving ${result.solving.toFixed(2)} · frames ${result.applying.toFixed(2)} · best ${result.fastest.toFixed(2)}`}
+              {`solving ${result.solving.toFixed(2)} · frames ${result.applying.toFixed(2)} · best ${result.fastest.toFixed(2)} · ${passes(result.passes)}`}
             </Text>
           </View>
         ))}
