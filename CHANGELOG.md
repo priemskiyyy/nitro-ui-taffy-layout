@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0
+## 0.1.0 - 2026-12-03
 
 The first release: a NitroUI layout provider built on Taffy 0.16, for NitroUI 0.3 on iOS and Android.
 
