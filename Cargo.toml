@@ -1,0 +1,34 @@
+[package]
+name = "nitro-ui-taffy-layout"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Taffy provider for NitroUI layout"
+publish = false
+
+[lib]
+name = "nitro_ui_taffy_layout"
+crate-type = ["staticlib", "rlib"]
+
+[features]
+# Checks NitroUI's Yoga and Starlight providers make when NitroUI is built with NITRO_DEBUG.
+nitro-debug = []
+
+[dependencies]
+taffy = { version = "=0.16.1", default-features = false, features = ["std", "flexbox"] }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# NitroUI, TextKit and Taffy are names, not code.
+doc_markdown = "allow"
+# Snapping works in f64 and hands NitroUI f32, which is all a frame needs.
+cast_possible_truncation = "allow"
+# A style changes only when its value does, so values are compared exactly.
+float_cmp = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
