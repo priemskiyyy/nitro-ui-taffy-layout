@@ -1,0 +1,4 @@
+# The provider's npm package, and an app that uses it. The Rust crate and the benchmarks are at the root.
+packages:
+  - package
+  - example

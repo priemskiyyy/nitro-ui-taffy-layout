@@ -1,18 +1,17 @@
 {
-  "name": "nitro-ui-taffy-layout",
-  "version": "0.1.0",
+  "name": "nitro-ui-taffy-layout-workspace",
   "private": true,
-  "description": "Taffy provider for NitroUI layout",
+  "description": "The Taffy provider for NitroUI, its benchmarks and an app that uses it",
   "license": "MIT",
   "packageManager": "pnpm@10.33.0",
-  "dependencies": {
-    "nitro-ui-layout": "0.3.0"
+  "scripts": {
+    "build:ios": "scripts/build-ios.sh",
+    "bench": "bench/run.sh",
+    "compare": "bench/build.sh && node bench/compare.mjs"
   },
   "devDependencies": {
+    "nitro-ui-layout": "0.3.0",
     "nitro-ui-layout-starlight": "0.3.0",
     "nitro-ui-layout-yoga": "0.3.0"
-  },
-  "exports": {
-    "./package.json": "./package.json"
   }
 }
