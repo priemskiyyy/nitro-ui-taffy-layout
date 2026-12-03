@@ -1,0 +1,7 @@
+{
+  "name": "NitroTaffy",
+  "modules": [
+    "node_modules/nitro-ui-glass"
+  ],
+  "layoutEngine": "nitro-ui-taffy-layout"
+}
