@@ -5,6 +5,7 @@ edition = "2024"
 rust-version = "1.85"
 license = "MIT"
 description = "Taffy provider for NitroUI layout"
+repository = "https://github.com/priemskiyyy/nitro-ui-taffy-layout"
 publish = false
 
 [lib]
