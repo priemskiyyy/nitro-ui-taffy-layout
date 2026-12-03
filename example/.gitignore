@@ -9,3 +9,4 @@ android/.kotlin/
 android/local.properties
 android/**/build/
 android/**/.cxx/
+.agent-device-*/

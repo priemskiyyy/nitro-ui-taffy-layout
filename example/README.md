@@ -17,7 +17,7 @@ Every view is laid out: the screens use `ScrollView`, not a virtualised `List`. 
 - **Solving** is `NLSolve`: the engine, and the views measuring their text when it asks them.
 - **Frames** is `NLApplyLayout`: the views being given their frames, and the platform laying its views out.
 
-Each step runs ten times, and the screen shows the median and the fastest. The results are also logged as one line of JSON, which `adb logcat` shows on Android. Build the app with each engine, run it on the same phone, and compare.
+Each step runs ten times, and the screen shows the median and the fastest, and how many layout passes a change took: one, when only the change is timed. The results are also logged as one line of JSON, which `adb logcat` shows on Android. Build the app with each engine, run it on the same phone, and compare.
 
 ## Running it on a simulator
 

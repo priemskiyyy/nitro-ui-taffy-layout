@@ -49,24 +49,24 @@ A node takes about 960 bytes with Taffy, 940 with Starlight and 910 with Yoga. T
 
 ### On phones
 
-The [example app](example/README.md) times the same thing inside a real NitroUI app: the layout each change causes, with the platform measuring the text and the views getting their frames, on an iPhone 17 and on a Samsung Galaxy A14, a low-end Android phone. Milliseconds, the median of ten runs, the fastest in bold:
+The [example app](example/README.md) times the same thing inside a real NitroUI app: the layout each change causes, with the platform measuring the text and the views getting their frames. Three phones, three rounds each, with the engines in a new order every round. Runs repeat within 3% at every step that takes over a millisecond, and within 5% at all of them, and every timed change is one layout pass. Taffy's speed over Yoga's, in bold where Taffy is the fastest of the three engines, with ˢ where Starlight is and ʸ where Yoga is:
 
-| Step | iPhone: Yoga | Starlight | Taffy | Galaxy: Yoga | Starlight | Taffy |
-|---|---:|---:|---:|---:|---:|---:|
-| Feed, 100 posts: first layout | 19.5 | **17.1** | 17.6 | 155.7 | **130.5** | 142.2 |
-| Feed: a post opens | 1.42 | 0.82 | **0.79** | 34.7 | **10.2** | 31.2 |
-| Chat, 80 messages: first layout | 7.63 | 7.12 | **7.07** | 53.5 | 56.8 | **49.9** |
-| Chat: a message is sent | 0.66 | 0.50 | **0.36** | 16.3 | **6.29** | 13.8 |
-| Shop, 120 products: first layout | 12.5 | 11.8 | **11.6** | 83.3 | 112.3 | **76.3** |
-| Shop: 2 columns to 3 | 13.7 | 12.8 | **12.7** | 113.5 | **87.6** | 110.6 |
-| Photos, 1,000 tiles: first layout | 4.27 | 2.81 | **2.44** | 43.8 | 42.1 | **36.2** |
-| Photos: a new tile size | 4.33 | 3.06 | **2.55** | 30.1 | 29.0 | **22.7** |
-| Photos: the header collapses | 0.18 | 0.38 | **0.03** | **2.46** | 21.3 | 12.8 |
-| Chat: the keyboard comes up | 0.18 | 0.33 | **0.04** | 1.80 | 3.90 | **0.46** |
+| Step | iPhone 17 | iPhone 12 Pro | Galaxy A14 |
+|---|---:|---:|---:|
+| Feed, 100 posts: first layout | 1.11×ˢ | 1.14×ˢ | 1.08×ˢ |
+| Feed: a post opens | **1.84×** | **1.92×** | 1.11×ˢ |
+| Chat, 80 messages: first layout | **1.08×** | **1.12×** | **1.08×** |
+| Chat: a message is sent | **1.78×** | **2.04×** | 1.17×ˢ |
+| Shop, 120 products: first layout | **1.08×** | **1.11×** | **1.07×** |
+| Shop: 2 columns to 3 | 1.06×ˢ | 1.11×ˢ | 1.04×ˢ |
+| Photos, 1,000 tiles: first layout | **1.74×** | **1.67×** | **1.23×** |
+| Photos: a new tile size | **1.65×** | **1.50×** | **1.26×** |
+| Photos: the header collapses | **6.33×** | **6.75×** | 0.19×ʸ |
+| Chat: the keyboard comes up | **5.00×** | **5.43×** | **3.80×** |
 
-In an app, the engine is only part of the time. Text measuring and frames are the platform's work, and they're about the same whichever engine asks, so a first layout is only about 10% faster with Taffy than with Yoga. Taffy's lead shows where the engine is most of the work: a grid of photos with no text (1.7× Yoga on the iPhone), a header collapsing above a list (6×), and the keyboard coming up (4.5×).
+In an app, the engine is only part of the time. Measuring text and applying frames are the platform's work, the same whichever engine asks, so a first layout is only about 10% faster with Taffy than with Yoga. Taffy's lead shows where the engine is most of the work: photos with no text, a header collapsing above a list, the keyboard coming up.
 
-On the Galaxy, text is slow to measure, so the number of measurements matters. When one text changes, Yoga's rules, which Taffy follows, measure it twice and Starlight measures it once, so Starlight wins those steps there. A profile of each run shows it: measuring text is about 80% of solving on that phone, and Taffy's own code takes 40% less time than Starlight's, but it asks for more measurements. Runs repeat within about 7%, so smaller differences aren't meaningful. And at 2.8125 pixels to a point, the collapsing header moves the grid by half a pixel: Taffy snaps every tile again, as a fresh layout would, where Yoga leaves them half a pixel off. The full tables, with each time split into solving and frames, are in [`bench/results`](bench/results/iphone-17-2026-12-03.md) ([Galaxy](bench/results/galaxy-a14-2026-12-03.md)).
+Starlight edges Taffy at the feed's first layout and at the column switch, by under 3% on the iPhones. On the Galaxy, measuring text is about 80% of solving, and Yoga's rules, which Taffy follows, measure a changed text twice where Starlight measures it once, so Starlight wins those steps there, although a profile shows Taffy's own code takes 40% less time than Starlight's. And at 2.8125 pixels to a point, the collapsing header moves the grid by half a pixel: Taffy snaps every tile again, as a fresh layout would, where Yoga leaves them half a pixel off. Every time, with its spread and the runs behind it, is in [`bench/results/phones-2026-12-03.md`](bench/results/phones-2026-12-03.md).
 
 ## How NitroUI's layout maps onto Taffy
 
