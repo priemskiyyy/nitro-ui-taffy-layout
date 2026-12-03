@@ -1,0 +1,14 @@
+//! NitroUI's layout contract, implemented with [Taffy](https://github.com/DioxusLabs/taffy).
+//!
+//! NitroUI's renderer drives layout through the C functions declared in nitro-ui-layout's
+//! `Layout.h`. This crate implements them. Each native view owns a [`Node`](node::Node), Taffy's
+//! flexbox lays the tree out, and the frames it computes are snapped to the screen's pixels the way
+//! Yoga snaps them, then handed to the views whose frames changed.
+
+mod abi;
+mod frames;
+mod node;
+mod style;
+mod tree;
+
+pub use abi::*;
