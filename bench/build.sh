@@ -19,12 +19,15 @@ mkdir -p "$out"
 cxx=(clang++ -std=c++20 -O3 -DNDEBUG -I"$layout/include")
 cc=(clang -std=gnu11 -O3 -DNDEBUG -I"$layout/include")
 
-# Compiles the given sources into objects under $out/$1, eight at a time.
+# Compiles the given sources into objects under $out/$1, eight at a time. Waiting on each compiler by
+# its process ID stops the build at the first that fails, and works in macOS's bash 3.2, which has no
+# `wait -n`.
 compile() {
   local name=$1
   shift
   mkdir -p "$out/$name"
-  local source object
+  local source object pid
+  local running=()
   for source in "$@"; do
     object="$out/$name/$(echo "${source#"$modules"/}" | tr / _).o"
     if [[ $source == *.c ]]; then
@@ -32,9 +35,15 @@ compile() {
     else
       "${cxx[@]}" ${FLAGS:-} -c "$source" -o "$object" &
     fi
-    while (($(jobs -rp | wc -l) >= 8)); do wait -n; done
+    running+=($!)
+    if ((${#running[@]} >= 8)); then
+      wait "${running[0]}"
+      running=("${running[@]:1}")
+    fi
   done
-  wait
+  for pid in ${running[@]+"${running[@]}"}; do
+    wait "$pid"
+  done
 }
 
 compile common "$layout/Sources/NitroLayout/Handle.cpp"
