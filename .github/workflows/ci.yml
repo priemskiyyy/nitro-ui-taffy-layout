@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Format, lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --all-targets --features nitro-debug -- -D warnings
+      - run: cargo test
+      - run: cargo test --features nitro-debug
+
+  miri:
+    name: Miri, ${{ matrix.model }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - model: Stacked Borrows
+            flags: -Zmiri-permissive-provenance
+          - model: Tree Borrows
+            flags: -Zmiri-permissive-provenance -Zmiri-tree-borrows
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - run: cargo miri test
+        env:
+          MIRIFLAGS: ${{ matrix.flags }}
+
+  apple:
+    name: Yoga parity, the package and the example app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim, x86_64-apple-ios, aarch64-linux-android, x86_64-linux-android
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      # NitroUI's CLI, which the example's install runs, is a Bun program.
+      - uses: oven-sh/setup-bun@v2
+      - run: pnpm install --frozen-lockfile
+      # Every frame of every benchmark screen after every step, against Yoga's.
+      - run: bench/build.sh
+      - run: node bench/compare.mjs
+      - run: scripts/build-ios.sh
+      # The runner's Android SDK comes with an NDK, whose llvm-objcopy strips the libraries.
+      - run: scripts/build-android.sh
+      - run: pnpm --filter nitro-ui-taffy-layout-example typecheck
+      - name: The npm package's contents
+        working-directory: package
+        run: npm pack --dry-run --ignore-scripts
