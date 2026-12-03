@@ -1,0 +1,43 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      nitro-ui-layout:
+        specifier: 0.3.0
+        version: 0.3.0
+    devDependencies:
+      nitro-ui-layout-starlight:
+        specifier: 0.3.0
+        version: 0.3.0
+      nitro-ui-layout-yoga:
+        specifier: 0.3.0
+        version: 0.3.0
+
+packages:
+
+  nitro-ui-layout-starlight@0.3.0:
+    resolution: {integrity: sha512-qaKmzONiln+KyhSaHGR41+yVT/ooaTZCRMPAnV5dHfHm8DxMhzDAGm0XnaqtKejJZt7AngNQaWBTo0pFfjWSVQ==}
+
+  nitro-ui-layout-yoga@0.3.0:
+    resolution: {integrity: sha512-S3Mt+iwJeQPF7OBrpd8ZH58FqLm6+WLLS2YCVE2UAj28CNIAzkme8Zbc4LKKwiZXHJpZ54knb5zbZG2OHkbihg==}
+
+  nitro-ui-layout@0.3.0:
+    resolution: {integrity: sha512-zKSXK8Svb97YZS8yFdueKotVzE4cUe0thzGr31/ZS5jdu39bf41QzwV56M+z8YRZPphbNiFxvC+zvOsnSe4Kfw==}
+
+snapshots:
+
+  nitro-ui-layout-starlight@0.3.0:
+    dependencies:
+      nitro-ui-layout: 0.3.0
+
+  nitro-ui-layout-yoga@0.3.0:
+    dependencies:
+      nitro-ui-layout: 0.3.0
+
+  nitro-ui-layout@0.3.0: {}
