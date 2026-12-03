@@ -1,0 +1,31 @@
+{
+  "name": "nitro-ui-taffy-layout-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "nitro-ui prepare",
+    "start": "nitro-ui start",
+    "ios": "nitro-ui ios",
+    "android": "nitro-ui android",
+    "device": "node scripts/device.mjs",
+    "typecheck": "tsc --noEmit",
+    "engine": "node scripts/engine.mjs"
+  },
+  "dependencies": {
+    "nitro-ui-cli": "0.3.0",
+    "nitro-ui-core": "0.3.0",
+    "nitro-ui-glass": "0.3.0",
+    "nitro-ui-layout": "0.3.0",
+    "nitro-ui-layout-starlight": "0.3.0",
+    "nitro-ui-layout-yoga": "0.3.0",
+    "nitro-ui-navigation": "0.3.0",
+    "nitro-ui-renderer": "0.3.0",
+    "nitro-ui-taffy-layout": "workspace:*",
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "typescript": "7.0.2"
+  },
+  "description": "Real NitroUI screens in JSX, laid out by Taffy."
+}
