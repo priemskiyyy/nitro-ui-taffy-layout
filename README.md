@@ -4,8 +4,8 @@
 
 A [NitroUI](https://nitro-ui.com) layout provider built on [Taffy](https://github.com/DioxusLabs/taffy), the Rust layout engine, with a benchmark that runs it against NitroUI's own Yoga and Lynx Starlight providers.
 
-> [!NOTE]
-> For NitroUI 0.3 on iOS and Android. NitroUI is in alpha.
+> [!WARNING]
+> An experiment, not meant for apps in production. It's for NitroUI 0.3 on iOS and Android, and NitroUI itself is in alpha.
 
 NitroUI lets an app pick its layout engine. Starlight is the default, and Yoga is the alternative. Each one is a provider that implements the C functions in nitro-ui-layout's [`Layout.h`](https://github.com/margelo/nitro-ui/tree/main/packages/nitro-ui-layout). This crate implements the same functions with Taffy, so it can stand in for either without changes to NitroUI.
 
