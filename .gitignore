@@ -3,3 +3,7 @@ node_modules/
 bench/build/
 bench/results/*.log
 .idea/
+# Built by scripts/build-ios.sh, and by npm pack.
+package/ios/
+package/android/
+package/LICENSE
