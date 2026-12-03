@@ -173,8 +173,10 @@ pub unsafe fn mark_pending(node: *mut Node) {
 }
 
 /// The index of `child` among `parent`'s children.
+/// Where `child` is among `parent`'s children. The search starts at the end: views are torn down from
+/// the last one, as React unmounts them.
 pub fn index_of(parent: &Node, child: *mut Node) -> Option<usize> {
-    parent.children.iter().position(|&each| each == child)
+    parent.children.iter().rposition(|&each| each == child)
 }
 
 /// Takes `child` out of its parent, if it has one.
