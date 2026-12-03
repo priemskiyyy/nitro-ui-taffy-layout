@@ -1,6 +1,6 @@
 //! The provider through the C functions NitroUI's renderer calls, held to what the Yoga provider does.
 
-use core::ffi::c_void;
+use core::ffi::{c_int, c_void};
 use core::ptr;
 
 use nitro_ui_taffy_layout::*;
@@ -126,16 +126,16 @@ fn percentages_resolve_against_the_parent() {
 
 #[derive(Default)]
 struct Measured {
-    calls: Vec<(f32, NLConstraintMode, f32, NLConstraintMode)>,
+    calls: Vec<(f32, c_int, f32, c_int)>,
 }
 
 /// Text that is 100 points wide on one line and 20 tall per line.
 unsafe extern "C" fn measure_text(
     context: *mut c_void,
     width: f32,
-    width_mode: NLConstraintMode,
+    width_mode: c_int,
     height: f32,
-    height_mode: NLConstraintMode,
+    height_mode: c_int,
 ) -> NLSize {
     let measured = unsafe { &mut *context.cast::<Measured>() };
     measured.calls.push((width, width_mode, height, height_mode));
@@ -171,15 +171,11 @@ fn a_view_measures_its_content_within_the_space_it_has() {
             .iter()
             .all(|&(width, mode, _, _)| mode != NL_MEASURE_EXACTLY || width == 50.0)
     );
+    // Like Yoga, a column that doesn't scroll measures its children within its height too.
     assert!(
         measured
             .calls
-            .contains(&(50.0, NL_MEASURE_AT_MOST, f32::NAN, NL_MEASURE_UNDEFINED))
-            || {
-                measured.calls.iter().any(|&(width, mode, _, height_mode)| {
-                    width == 50.0 && mode == NL_MEASURE_AT_MOST && height_mode == NL_MEASURE_UNDEFINED
-                })
-            }
+            .contains(&(50.0, NL_MEASURE_AT_MOST, 400.0, NL_MEASURE_AT_MOST))
     );
 
     // A clean tree in the same viewport isn't laid out again.
@@ -192,6 +188,64 @@ fn a_view_measures_its_content_within_the_space_it_has() {
         NLSolve(root, 60.0, 400.0);
     }
     assert!(measured.calls.len() > count);
+}
+
+#[test]
+fn a_view_in_a_scroller_is_measured_at_its_full_height() {
+    let mut tree = Tree::new();
+    let root = tree.node(1.0);
+    let text = tree.child(root);
+    let mut measured = Measured::default();
+    unsafe {
+        NLSetOverflow(root, NL_OVERFLOW_SCROLL);
+        NLSetAlignItems(root, NL_ALIGN_START);
+        NLSetMeasureCallback(text, (&raw mut measured).cast(), Some(measure_text));
+        NLSolve(root, 50.0, 30.0);
+    }
+    // Like Yoga, a column that scrolls leaves its children's heights open, and they overflow it. An
+    // open size is NaN, as Yoga gives it.
+    assert!(measured.calls.iter().all(|&(width, width_mode, height, height_mode)| {
+        width == 50.0 && width_mode == NL_MEASURE_AT_MOST && height.is_nan() && height_mode == NL_MEASURE_UNDEFINED
+    }));
+    assert_eq!(frame(text), (0.0, 0.0, 50.0, 40.0));
+}
+
+#[test]
+fn a_list_in_a_scroller_keeps_its_place_as_the_scroller_grows_and_shrinks() {
+    let mut tree = Tree::new();
+    let root = tree.node(1.0);
+    let header = tree.child(root);
+    let scroller = tree.child(root);
+    let list = tree.child(scroller);
+    let tiles: Vec<_> = (0..8).map(|_| tree.child(list)).collect();
+    unsafe {
+        NLSetHeight(header, 56.0, NL_POINT);
+        NLSetFlexGrow(scroller, 1.0);
+        NLSetOverflow(scroller, NL_OVERFLOW_SCROLL);
+        NLSetFlexDirection(list, NL_ROW);
+        NLSetFlexWrap(list, NL_WRAP);
+        for &tile in &tiles {
+            size(tile, 100.0, 100.0);
+        }
+        NLSolve(root, 390.0, 844.0);
+    }
+    for height in [80.0, 30.0, 56.0] {
+        unsafe {
+            NLSetHeight(header, height, NL_POINT);
+            NLSolve(root, 390.0, 844.0);
+        }
+        assert_eq!(frame(scroller), (0.0, height, 390.0, 844.0 - height));
+        // Three tiles to a row, and the list as tall as its rows, wherever the scroller is.
+        assert_eq!(frame(list), (0.0, 0.0, 390.0, 300.0));
+        assert_eq!(frame(tiles[7]), (100.0, 200.0, 100.0, 100.0));
+    }
+    // A list whose height is a share of the scroller's follows it.
+    unsafe {
+        NLSetHeight(list, 50.0, NL_PERCENT);
+        NLSetHeight(header, 44.0, NL_POINT);
+        NLSolve(root, 390.0, 844.0);
+    }
+    assert_eq!(frame(list), (0.0, 0.0, 390.0, 400.0));
 }
 
 #[test]
@@ -209,34 +263,44 @@ fn a_view_with_a_fixed_size_is_not_measured() {
     assert_eq!(frame(text), (0.0, 0.0, 30.0, 30.0));
 }
 
+/// The frames views were given, in order. The views write to it while the test reads it, so it's a
+/// cell they share.
+/// A view's name, and the frame it was given.
+type Given = (usize, (f32, f32, f32, f32));
+
 #[derive(Default)]
 struct Views {
-    frames: Vec<(usize, (f32, f32, f32, f32))>,
+    frames: core::cell::RefCell<Vec<Given>>,
+}
+
+impl Views {
+    fn given(&self) -> Vec<Given> {
+        self.frames.take()
+    }
 }
 
 struct View {
     name: usize,
-    views: *mut Views,
+    views: *const Views,
 }
 
 unsafe extern "C" fn receive(context: *mut c_void, x: f32, y: f32, width: f32, height: f32) {
     let view = unsafe { &*context.cast::<View>() };
-    unsafe { &mut *view.views }
-        .frames
-        .push((view.name, (x, y, width, height)));
+    let views = unsafe { &*view.views };
+    views.frames.borrow_mut().push((view.name, (x, y, width, height)));
 }
 
 #[test]
 fn a_view_is_given_its_frame_only_when_it_changes() {
     let mut tree = Tree::new();
-    let mut views = Views::default();
+    let views = Views::default();
     let root = tree.node(1.0);
     let top = tree.child(root);
     let bottom = tree.child(root);
     let mut named: Vec<View> = (0..3)
         .map(|name| View {
             name,
-            views: &raw mut views,
+            views: &raw const views,
         })
         .collect();
     unsafe {
@@ -251,7 +315,7 @@ fn a_view_is_given_its_frame_only_when_it_changes() {
     }
     // The root is shown at its own origin, whatever its margin.
     assert_eq!(
-        views.frames,
+        views.given(),
         [
             (0, (0.0, 0.0, 390.0, 834.0)),
             (1, (0.0, 0.0, 390.0, 100.0)),
@@ -259,12 +323,12 @@ fn a_view_is_given_its_frame_only_when_it_changes() {
         ]
     );
 
-    views.frames.clear();
+    views.given();
     unsafe {
         NLSolve(root, 390.0, 844.0);
         NLApplyLayout(root);
     }
-    assert_eq!(views.frames, []);
+    assert_eq!(views.given(), []);
 
     // Growing the top view moves the bottom one, and leaves the root as it is.
     unsafe {
@@ -273,7 +337,7 @@ fn a_view_is_given_its_frame_only_when_it_changes() {
         NLApplyLayout(root);
     }
     assert_eq!(
-        views.frames,
+        views.given(),
         [(1, (0.0, 0.0, 390.0, 120.0)), (2, (0.0, 120.0, 390.0, 50.0))]
     );
 }
@@ -281,12 +345,12 @@ fn a_view_is_given_its_frame_only_when_it_changes() {
 #[test]
 fn a_view_is_given_its_frame_when_only_its_insets_change() {
     let mut tree = Tree::new();
-    let mut views = Views::default();
+    let views = Views::default();
     let root = tree.node(1.0);
     let padded = tree.child(root);
     let mut view = View {
         name: 1,
-        views: &raw mut views,
+        views: &raw const views,
     };
     unsafe {
         size(padded, 50.0, 50.0);
@@ -297,19 +361,22 @@ fn a_view_is_given_its_frame_when_only_its_insets_change() {
         NLSolve(root, 200.0, 100.0);
         NLApplyLayout(root);
     }
-    assert_eq!(views.frames, [(1, (0.0, 0.0, 50.0, 50.0)), (1, (0.0, 0.0, 50.0, 50.0))]);
+    assert_eq!(
+        views.given(),
+        [(1, (0.0, 0.0, 50.0, 50.0)), (1, (0.0, 0.0, 50.0, 50.0))]
+    );
     assert_eq!(unsafe { NLGetInsets(padded) }.left, 20.0);
 }
 
 #[test]
 fn a_frame_callback_set_after_a_solve_is_still_given_the_frame() {
     let mut tree = Tree::new();
-    let mut views = Views::default();
+    let views = Views::default();
     let root = tree.node(1.0);
     let late = tree.child(root);
     let mut view = View {
         name: 1,
-        views: &raw mut views,
+        views: &raw const views,
     };
     unsafe {
         NLSetHeight(late, 10.0, NL_POINT);
@@ -319,7 +386,7 @@ fn a_frame_callback_set_after_a_solve_is_still_given_the_frame() {
         NLSolve(root, 100.0, 100.0);
         NLApplyLayout(root);
     }
-    assert_eq!(views.frames, [(1, (0.0, 0.0, 100.0, 10.0))]);
+    assert_eq!(views.given(), [(1, (0.0, 0.0, 100.0, 10.0))]);
 }
 
 #[test]
@@ -338,32 +405,31 @@ fn dirt_spreads_to_the_ancestors_and_a_solve_clears_it() {
     assert!([root, middle, leaf].iter().all(|&node| unsafe { NLIsDirty(node) }));
 }
 
+/// A node's children, walked as the renderer walks them.
+fn order(parent: NLNodeRef) -> Vec<NLNodeRef> {
+    let mut found = Vec::new();
+    let mut child = unsafe { NLFirstChild(parent) };
+    while !child.is_null() {
+        found.push(child);
+        child = unsafe { NLNextSibling(child) };
+    }
+    found
+}
+
 #[test]
 fn children_are_appended_inserted_moved_and_removed() {
     let mut tree = Tree::new();
     let parent = tree.node(1.0);
     let other = tree.node(1.0);
     let [a, b, c] = [tree.node(1.0), tree.node(1.0), tree.node(1.0)];
-    let order = |parent: NLNodeRef| {
-        let mut found = Vec::new();
-        let mut child = unsafe { NLFirstChild(parent) };
-        while !child.is_null() {
-            found.push(child);
-            child = unsafe { NLNextSibling(child) };
-        }
-        found
-    };
     unsafe {
         NLAppendChild(parent, a);
         NLAppendChild(parent, c);
         NLInsertBefore(parent, b, c);
     }
     assert_eq!(order(parent), [a, b, c]);
-    // Already in place, or a reference that isn't a child: nothing happens.
-    unsafe {
-        NLInsertBefore(parent, b, c);
-        NLInsertBefore(parent, a, other);
-    }
+    // Already in place: nothing happens.
+    unsafe { NLInsertBefore(parent, b, c) };
     assert_eq!(order(parent), [a, b, c]);
     unsafe { NLInsertBefore(parent, c, a) };
     assert_eq!(order(parent), [c, a, b]);
@@ -378,6 +444,21 @@ fn children_are_appended_inserted_moved_and_removed() {
     assert_eq!((order(parent), unsafe { NLChildCount(other) }), (vec![c], 1));
     assert_eq!(unsafe { NLParent(b) }, ptr::null_mut());
     assert_eq!(unsafe { NLNextSibling(b) }, ptr::null_mut());
+}
+
+// A NITRO_DEBUG build stops the program here instead, as the Yoga and Starlight providers' do.
+#[cfg(not(feature = "nitro-debug"))]
+#[test]
+fn inserting_before_a_node_that_is_not_a_child_does_nothing() {
+    let mut tree = Tree::new();
+    let parent = tree.node(1.0);
+    let stranger = tree.node(1.0);
+    let [a, b] = [tree.child(parent), tree.child(parent)];
+    unsafe {
+        NLInsertBefore(parent, b, stranger);
+        NLInsertBefore(parent, b, ptr::null_mut());
+    }
+    assert_eq!(order(parent), [a, b]);
 }
 
 #[test]
@@ -511,4 +592,243 @@ fn text_is_snapped_so_it_is_never_cut_off() {
     let (x, y, width, _) = frame(text);
     assert_eq!((x, y), (0.0, 0.0));
     assert!((width - 50.666_67).abs() < 0.001, "{width}");
+}
+
+/// Text of twelve words, each 60 points wide, on lines 18 points tall. It wraps within the width it may
+/// take, and its width is its longest line.
+unsafe extern "C" fn measure_words(_: *mut c_void, width: f32, width_mode: c_int, _: f32, _: c_int) -> NLSize {
+    let room = if width_mode == NL_MEASURE_UNDEFINED {
+        f32::INFINITY
+    } else {
+        width
+    };
+    let per_line = (room / 60.0).floor().clamp(1.0, 12.0);
+    let longest = if width_mode == NL_MEASURE_EXACTLY {
+        width
+    } else {
+        per_line * 60.0
+    };
+    NLSize {
+        width: longest,
+        height: (12.0 / per_line).ceil() * 18.0,
+    }
+}
+
+#[test]
+fn a_bubble_hugs_the_lines_its_text_wraps_onto() {
+    let mut tree = Tree::new();
+    let root = tree.node(1.0);
+    let line = tree.child(root);
+    let bubble = tree.child(line);
+    let text = tree.child(bubble);
+    unsafe {
+        NLSetFlexDirection(line, NL_ROW);
+        NLSetJustifyContent(line, NL_JUSTIFY_END);
+        NLSetMaxWidth(bubble, 75.0, NL_PERCENT);
+        NLSetFlexShrink(bubble, 1.0);
+        NLSetPadding(bubble, NL_LEFT, 12.0, NL_POINT);
+        NLSetPadding(bubble, NL_RIGHT, 12.0, NL_POINT);
+        NLSetMeasureCallback(text, ptr::null_mut(), Some(measure_words));
+        NLSolve(root, 366.0, 800.0);
+    }
+    // 75% of 366 leaves 250.5 points for the text: four words a line, 240 points. CSS would keep the
+    // bubble at its maximum width; Yoga, and so NitroUI, fits it to the lines.
+    assert_eq!(frame(bubble), (102.0, 0.0, 264.0, 54.0));
+    assert_eq!(frame(text), (12.0, 0.0, 240.0, 54.0));
+}
+
+/// A view whose content is 50 by 20 points, unless it's told its width.
+unsafe extern "C" fn measure_badge(_: *mut c_void, width: f32, width_mode: c_int, _: f32, _: c_int) -> NLSize {
+    let wide = if width_mode == NL_MEASURE_EXACTLY { width } else { 50.0 };
+    NLSize {
+        width: wide,
+        height: 20.0,
+    }
+}
+
+#[test]
+fn auto_alignment_does_not_stretch_children() {
+    let mut tree = Tree::new();
+    let root = tree.node(1.0);
+    let auto = tree.child(root);
+    unsafe {
+        NLSetMeasureCallback(auto, ptr::null_mut(), Some(measure_badge));
+        NLSetAlignItems(root, NL_ALIGN_AUTO);
+        NLSolve(root, 400.0, 400.0);
+    }
+    // Yoga keeps auto, and only a resolved stretch stretches.
+    assert_eq!(frame(auto), (0.0, 0.0, 50.0, 20.0));
+    unsafe {
+        NLSetAlignItems(root, NL_ALIGN_STRETCH);
+        NLSolve(root, 400.0, 400.0);
+    }
+    assert_eq!(frame(auto), (0.0, 0.0, 400.0, 20.0));
+}
+
+/// A view that, measured for the first time, reads its node and then makes itself 300 points wide.
+unsafe extern "C" fn grow_while_measured(context: *mut c_void, _: f32, _: c_int, _: f32, _: c_int) -> NLSize {
+    let node: NLNodeRef = context.cast();
+    unsafe {
+        // Reading its own node while it's measured is fine.
+        let _ = (NLGetInsets(node), NLGetFrame(node), NLIsDirty(node), NLParent(node));
+        if NLGetFrame(node).width.is_nan() {
+            NLSetWidth(node, 300.0, NL_POINT);
+        }
+    }
+    NLSize {
+        width: 50.0,
+        height: 10.0,
+    }
+}
+
+#[test]
+fn a_change_made_while_measuring_waits_for_the_solve_and_is_not_lost() {
+    let mut tree = Tree::new();
+    let root = tree.node(1.0);
+    let leaf = tree.child(root);
+    unsafe {
+        NLSetAlignItems(root, NL_ALIGN_START);
+        NLSetMeasureCallback(leaf, leaf.cast(), Some(grow_while_measured));
+        NLSolve(root, 400.0, 400.0);
+    }
+    assert_eq!(frame(leaf).2, 50.0);
+    // The change was made once the solve ended, so the tree needs another.
+    assert!(unsafe { NLIsDirty(leaf) && NLIsDirty(root) });
+    unsafe { NLSolve(root, 400.0, 400.0) };
+    assert_eq!(frame(leaf).2, 300.0);
+}
+
+/// The views given frames, by address, in the order they were given them.
+static GIVEN: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+
+/// A view that records it was given a frame, and leaves its parent and destroys itself the first time.
+unsafe extern "C" fn leave_when_shown(context: *mut c_void, _: f32, _: f32, _: f32, _: f32) {
+    let node: NLNodeRef = context.cast();
+    unsafe {
+        GIVEN.lock().unwrap().push(node as usize);
+        NLRemoveChild(NLParent(node), node);
+        NLDestroy(node);
+    }
+}
+
+unsafe extern "C" fn record_shown(context: *mut c_void, _: f32, _: f32, _: f32, _: f32) {
+    GIVEN.lock().unwrap().push(context as usize);
+}
+
+#[test]
+fn a_view_can_destroy_itself_when_given_its_frame() {
+    let mut tree = Tree::new();
+    let root = tree.node(1.0);
+    let leaving = NLCreate(1.0);
+    let after = tree.node(1.0);
+    unsafe {
+        NLAppendChild(root, leaving);
+        NLAppendChild(root, after);
+        NLSetHeight(leaving, 10.0, NL_POINT);
+        NLSetHeight(after, 10.0, NL_POINT);
+        NLSetFrameCallback(leaving, leaving.cast(), Some(leave_when_shown));
+        NLSetFrameCallback(after, after.cast(), Some(record_shown));
+        NLSolve(root, 100.0, 100.0);
+        NLApplyLayout(root);
+    }
+    // The view after it still got its frame in the same apply, and the removal happened after it.
+    assert_eq!(*GIVEN.lock().unwrap(), [leaving as usize, after as usize]);
+    assert_eq!(unsafe { NLChildCount(root) }, 1);
+    assert!(unsafe { NLIsDirty(root) });
+    unsafe { NLSolve(root, 100.0, 100.0) };
+    assert_eq!(frame(after), (0.0, 0.0, 100.0, 10.0));
+}
+
+#[test]
+fn a_subtree_that_moves_snaps_again_where_it_lands() {
+    let mut tree = Tree::new();
+    let root = tree.node(1.0);
+    let spacer = tree.child(root);
+    let group = tree.child(root);
+    let leaf = tree.child(group);
+    unsafe {
+        NLSetHeight(spacer, 0.0, NL_POINT);
+        NLSetHeight(leaf, 10.4, NL_POINT);
+        NLSolve(root, 100.0, 100.0);
+    }
+    // From 0 to 10.4, it snaps to 0 and 10.
+    assert_eq!(frame(leaf).3, 10.0);
+    unsafe {
+        NLSetHeight(spacer, 0.3, NL_POINT);
+        NLSolve(root, 100.0, 100.0);
+    }
+    // Its group's layout is the same, so Taffy keeps it, but the leaf now runs from 0.3 to 10.7: 0 to 11.
+    assert_eq!(frame(leaf).3, 11.0);
+}
+
+#[test]
+fn a_subtree_that_moves_by_whole_pixels_keeps_its_frames_and_lands_right_after() {
+    let mut tree = Tree::new();
+    let root = tree.node(1.0);
+    let spacer = tree.child(root);
+    let group = tree.child(root);
+    let leaf = tree.child(group);
+    unsafe { NLSetHeight(leaf, 10.4, NL_POINT) };
+    // Where the leaf starts, and the height it snaps to there: 10.4 points from a whole pixel is 10,
+    // and from 0.3 past one it runs to 0.7 past the tenth, so 11.
+    for (offset, height) in [
+        (0.0, 10.0),
+        (1.0, 10.0),
+        (1.3, 11.0),
+        (2.3, 11.0),
+        (2.0, 10.0),
+        (5.0, 10.0),
+    ] {
+        unsafe {
+            NLSetHeight(spacer, offset, NL_POINT);
+            NLSolve(root, 100.0, 100.0);
+        }
+        assert_eq!(
+            frame(leaf),
+            (0.0, 0.0, 100.0, height),
+            "with the leaf {offset} points down"
+        );
+        assert_eq!(frame(group).1, offset.round());
+    }
+}
+
+#[test]
+fn an_absolute_view_under_a_static_parent_moves_with_its_containing_block() {
+    let mut tree = Tree::new();
+    let root = tree.node(1.0);
+    let group = tree.child(root);
+    let wrapper = tree.child(group);
+    let badge = tree.child(wrapper);
+    unsafe {
+        NLSetPositionType(wrapper, NL_STATIC);
+        NLSetMargin(wrapper, NL_TOP, 10.0, NL_POINT);
+        NLSetPositionType(badge, NL_ABSOLUTE);
+        NLSetInset(badge, NL_TOP, 0.0, NL_POINT);
+        size(badge, 5.0, 5.0);
+        NLSolve(root, 100.0, 100.0);
+    }
+    // The badge is placed in the group, so it sits 10 points above its own parent.
+    assert_eq!(frame(badge).1, -10.0);
+    unsafe {
+        NLSetMargin(wrapper, NL_TOP, 13.0, NL_POINT);
+        NLSolve(root, 100.0, 100.0);
+    }
+    // Its parent moved by whole pixels and it didn't: its frame changes all the same.
+    assert_eq!(frame(badge).1, -13.0);
+    unsafe { NLSetPositionType(wrapper, NL_RELATIVE) };
+}
+
+#[test]
+fn a_change_that_moves_nothing_still_leaves_the_tree_clean() {
+    let mut tree = Tree::new();
+    let root = tree.node(1.0);
+    let leaf = tree.child(root);
+    unsafe {
+        size(leaf, 10.0, 10.0);
+        NLSolve(root, 100.0, 100.0);
+        NLSetOverflow(leaf, NL_OVERFLOW_HIDDEN);
+        assert!(NLIsDirty(leaf) && NLIsDirty(root));
+        NLSolve(root, 100.0, 100.0);
+        assert!(!NLIsDirty(leaf) && !NLIsDirty(root));
+    }
 }
