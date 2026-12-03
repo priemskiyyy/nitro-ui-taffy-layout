@@ -7,6 +7,13 @@ A [NitroUI](https://nitro-ui.com) layout provider built on [Taffy](https://githu
 
 NitroUI lets an app pick its layout engine. Starlight is the default, and Yoga is the alternative. Each one is a provider that implements the C functions in nitro-ui-layout's [`Layout.h`](https://github.com/margelo/nitro-ui/tree/main/packages/nitro-ui-layout). This crate implements the same functions with Taffy, so it can stand in for either without changes to NitroUI.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="bench/results/phones-2026-12-03-iphone-17-dark.png">
+  <img alt="Each engine's speed against Yoga's in the example app on an iPhone 17. Taffy: 6.33× when the header collapses, 5.00× when the keyboard comes up, 1.65× to 1.84× for the photos, a post opening and a message being sent, and 1.06× to 1.11× for first layouts and the column switch. Starlight: 0.47× and 0.59× for the header and the keyboard, 1.35× to 1.73× for the next four, and 1.05× to 1.12× for the rest." src="bench/results/phones-2026-12-03-iphone-17.png" width="720">
+</picture>
+
+The example app on an iPhone 17. The other phones, the Mac benchmark and how every frame is checked against Yoga's are under [Results](#results).
+
 ## Using it
 
 ```sh
