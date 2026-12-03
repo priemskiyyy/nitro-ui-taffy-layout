@@ -12,6 +12,15 @@
     "ios",
     "android"
   ],
+  "homepage": "https://github.com/priemskiyyy/nitro-ui-taffy-layout#readme",
+  "bugs": {
+    "url": "https://github.com/priemskiyyy/nitro-ui-taffy-layout/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/priemskiyyy/nitro-ui-taffy-layout.git",
+    "directory": "package"
+  },
   "dependencies": {
     "nitro-ui-layout": "0.3.0"
   },
